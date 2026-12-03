@@ -63,4 +63,29 @@ else
     echo "Re-run ./install.sh after installing KDE Plasma to automatically generate $PLASMA_DEST."
 fi
 
+SERVICE_DEST="/etc/systemd/user/de-switcher-save.service"
+SERVICE_TMP="$(mktemp)"
+cat > "$SERVICE_TMP" <<'EOF'
+[Unit]
+Description=Save de-switcher session state on logout
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/bin/de-switcher save
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+
+echo "Installing systemd user service to $SERVICE_DEST..."
+sudo install -d -m 755 /etc/systemd/user
+sudo install -m 644 "$SERVICE_TMP" "$SERVICE_DEST"
+rm -f "$SERVICE_TMP"
+
 echo "Installation complete."
+echo "Run the following command once as your regular user to enable the logout hook:"
+echo "  systemctl --user enable de-switcher-save.service"

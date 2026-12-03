@@ -8,6 +8,7 @@ fn print_usage() {
     eprintln!(
         "Usage:
   de-switcher run <GNOME|KDE> <cmd> [args...]
+  de-switcher save
   de-switcher status
   de-switcher hide <desktop_file> <GNOME|KDE>"
     );
@@ -28,6 +29,7 @@ fn main() {
             }
             switcher::run_switch(&args[2], &args[3], &args[4..])
         }
+        "save" => switcher::run_save(),
         "status" => commands::run_status(),
         "hide" => {
             if args.len() != 4 {

@@ -72,6 +72,29 @@ fn init_base_dirs(profiles_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub fn run_save() -> Result<(), String> {
+    let home = get_home()?;
+    let profiles_dir = profiles_root(&home);
+    let state_path = last_session_path(&home);
+
+    let raw = fs::read_to_string(&state_path)
+        .map_err(|_| "No active isolated session recorded in .last_session".to_string())?;
+    let current = match raw.trim() {
+        "gnome" => "gnome",
+        "plasma" => "plasma",
+        _ => return Err("No active isolated session recorded in .last_session".to_string()),
+    };
+
+    reclaim_for_profile(&home, &profiles_dir, current)?;
+
+    if current == "gnome" {
+        dump_dconf_gnome(&dconf_dump_path(&home));
+    }
+
+    println!("Saved session state for {current}");
+    Ok(())
+}
+
 fn reclaim_previous_session(
     home: &Path,
     profiles_dir: &Path,
@@ -88,6 +111,16 @@ fn reclaim_previous_session(
         _ => return Ok(()),
     };
 
+    reclaim_for_profile(home, profiles_dir, prev)?;
+
+    if prev == "gnome" && target != "gnome" {
+        dump_dconf_gnome(&dconf_dump_path(home));
+    }
+
+    Ok(())
+}
+
+fn reclaim_for_profile(home: &Path, profiles_dir: &Path, profile: &str) -> Result<(), String> {
     for item in MANAGED_PATHS {
         let home_path = item.home_path(home);
         let Ok(meta) = fs::symlink_metadata(&home_path) else {
@@ -95,7 +128,7 @@ fn reclaim_previous_session(
         };
 
         if !meta.file_type().is_symlink() {
-            let dest = item.profile_path(profiles_dir, prev);
+            let dest = item.profile_path(profiles_dir, profile);
             remove_existing(&dest)?;
             ensure_parent_dir(&dest)?;
             fs::rename(&home_path, &dest).map_err(|e| {
@@ -106,10 +139,6 @@ fn reclaim_previous_session(
                 )
             })?;
         }
-    }
-
-    if prev == "gnome" && target != "gnome" {
-        dump_dconf_gnome(&dconf_dump_path(home));
     }
 
     Ok(())
